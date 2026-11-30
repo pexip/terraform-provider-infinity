@@ -136,7 +136,6 @@ resource "infinity_global_configuration" "gcp_bursting" {
 
 ### Read-Only
 
-- `default_webapp_alias` (String) The web app path to use by default on conferencing nodes. To change this value, set `is_default` to true on the desired web app alias resource.
 - `deployment_uuid` (String) The ID of the deployment.
 - `enable_clock` (Boolean) This field is deprecated and will be ignored.
 - `id` (String) Resource URI for the global configuration
