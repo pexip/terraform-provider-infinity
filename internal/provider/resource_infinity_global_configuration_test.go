@@ -8,12 +8,14 @@ package provider
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"regexp"
 	"testing"
 
 	fwresource "github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
 	"github.com/pexip/go-infinity-sdk/v42/config"
@@ -896,4 +898,69 @@ func TestInfinityGlobalConfigurationModifyPlanWarnings(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestInfinityGlobalConfigurationRequestSerialization checks the JSON actually
+// sent to the API. The PatchJSON mocks above capture the request struct before
+// encoding, so they cannot distinguish an omitted key from an explicit null.
+func TestInfinityGlobalConfigurationRequestSerialization(t *testing.T) {
+	t.Parallel()
+
+	toMap := func(t *testing.T, req *config.GlobalConfigurationUpdateRequest) map[string]any {
+		t.Helper()
+		b, err := json.Marshal(req)
+		if err != nil {
+			t.Fatalf("marshal request: %v", err)
+		}
+		var m map[string]any
+		if err := json.Unmarshal(b, &m); err != nil {
+			t.Fatalf("unmarshal request: %v", err)
+		}
+		return m
+	}
+
+	// Nullable fields owned by this resource must be sent as JSON null so the
+	// API clears them; default_webapp_alias is managed via infinity_webapp_alias
+	// and must never be sent, otherwise the default web app path is cleared.
+	ownedNullable := []string{
+		"aws_access_key", "aws_secret_key", "azure_client_id", "azure_secret",
+		"azure_subscription_id", "azure_tenant", "default_theme",
+		"gcp_client_email", "gcp_project_id",
+	}
+
+	t.Run("create/update omits default_webapp_alias", func(t *testing.T) {
+		t.Parallel()
+		r := &InfinityGlobalConfigurationResource{}
+		m := toMap(t, r.buildUpdateRequest(&InfinityGlobalConfigurationResourceModel{}))
+
+		assert.NotContains(t, m, "default_webapp_alias")
+		for _, key := range ownedNullable {
+			if assert.Contains(t, m, key) {
+				assert.Nil(t, m[key], key)
+			}
+		}
+	})
+
+	t.Run("create/update sends default_theme when set", func(t *testing.T) {
+		t.Parallel()
+		r := &InfinityGlobalConfigurationResource{}
+		m := toMap(t, r.buildUpdateRequest(&InfinityGlobalConfigurationResourceModel{
+			DefaultTheme: types.StringValue("/api/admin/configuration/v1/ivr_theme/2/"),
+		}))
+
+		assert.NotContains(t, m, "default_webapp_alias")
+		assert.NotNil(t, m["default_theme"])
+	})
+
+	t.Run("reset omits default_webapp_alias and nulls owned fields", func(t *testing.T) {
+		t.Parallel()
+		m := toMap(t, buildResetRequest())
+
+		assert.NotContains(t, m, "default_webapp_alias")
+		for _, key := range ownedNullable {
+			if assert.Contains(t, m, key) {
+				assert.Nil(t, m[key], key)
+			}
+		}
+	})
 }

@@ -47,7 +47,8 @@ type InfinityGlobalConfigurationResource struct {
 /*
 The following fields have been deprecated in the Infinity API and have been removed from the model:
   * default_to_new_webapp - use 'default_webapp' instead
-  * default_webapp - use 'default_webapp_alias' instead
+  * default_webapp - use 'is_default' on the 'infinity_webapp_alias' resource instead
+  * default_webapp_alias - use 'is_default' on the 'infinity_webapp_alias' resource instead
   * enable_multiscreen (Deprecated field)
   * enable_push_notifications (Deprecated field)
   * legacy_api_http (Deprecated field)
@@ -83,7 +84,6 @@ type InfinityGlobalConfigurationResourceModel struct {
 	ContentSecurityPolicyState          types.Bool   `tfsdk:"content_security_policy_state"`
 	CryptoMode                          types.String `tfsdk:"crypto_mode"`
 	DefaultTheme                        types.String `tfsdk:"default_theme"`
-	DefaultWebappAlias                  types.String `tfsdk:"default_webapp_alias"`
 	DeploymentUUID                      types.String `tfsdk:"deployment_uuid"`
 	DisabledCodecs                      types.Set    `tfsdk:"disabled_codecs"`
 	EjectLastParticipantBackstopTimeout types.Int64  `tfsdk:"eject_last_participant_backstop_timeout"`
@@ -322,10 +322,6 @@ func (r *InfinityGlobalConfigurationResource) Schema(ctx context.Context, req re
 			"default_theme": schema.StringAttribute{
 				Optional:            true,
 				MarkdownDescription: "The theme to use for services that have no specific theme selected.",
-			},
-			"default_webapp_alias": schema.StringAttribute{
-				Computed:            true,
-				MarkdownDescription: "The web app path to use by default on conferencing nodes. To change this value, set `is_default` to true on the desired web app alias resource.",
 			},
 			// unique for each deployment, not update by users
 			"deployment_uuid": schema.StringAttribute{
@@ -973,8 +969,6 @@ func (r *InfinityGlobalConfigurationResource) buildUpdateRequest(plan *InfinityG
 		val := plan.DefaultTheme.ValueString()
 		updateRequest.DefaultTheme = &config.IVRTheme{Name: val}
 	}
-	// default_webapp_alias is read-only; it is managed via is_default on
-	// infinity_webapp_alias, so it must never be sent in update requests.
 	if !plan.GcpClientEmail.IsNull() && !plan.GcpClientEmail.IsUnknown() {
 		val := plan.GcpClientEmail.ValueString()
 		updateRequest.GcpClientEmail = &val
@@ -1130,7 +1124,6 @@ func (r *InfinityGlobalConfigurationResource) read(ctx context.Context, awsSecre
 	data.ContentSecurityPolicyHeader = types.StringValue(srv.ContentSecurityPolicyHeader)
 	data.ContentSecurityPolicyState = types.BoolValue(srv.ContentSecurityPolicyState)
 	data.CryptoMode = types.StringValue(srv.CryptoMode)
-	data.DefaultWebappAlias = types.StringPointerValue(srv.DefaultWebappAlias)
 	data.DeploymentUUID = types.StringValue(srv.DeploymentUUID)
 	data.ErrorReportingURL = types.StringValue(srv.ErrorReportingURL)
 	data.LegacyAPIUsername = types.StringValue(srv.LegacyAPIUsername)
@@ -1291,16 +1284,15 @@ func (r *InfinityGlobalConfigurationResource) Update(ctx context.Context, req re
 	resp.Diagnostics.Append(resp.State.Set(ctx, updatedModel)...)
 }
 
-func (r *InfinityGlobalConfigurationResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
-	// For singleton resources, delete means resetting all fields to their schema defaults.
-	tflog.Info(ctx, "Deleting Infinity global configuration (resetting to defaults)")
-
+// buildResetRequest returns the request used by Delete to reset the singleton
+// global configuration to its schema defaults.
+func buildResetRequest() *config.GlobalConfigurationUpdateRequest {
 	burstingMinLifetimeDefault := 50
 	burstingThresholdDefault := 5
 	managementQosDefault := 0
 	gcpPrivateKeyDefault := ""
 
-	updateRequest := &config.GlobalConfigurationUpdateRequest{
+	return &config.GlobalConfigurationUpdateRequest{
 		// Nullable fields with null defaults — cleared to nil
 		AWSAccessKey:        nil,
 		AWSSecretKey:        nil,
@@ -1396,6 +1388,13 @@ func (r *InfinityGlobalConfigurationResource) Delete(ctx context.Context, req re
 		TranscriptModeVMRDefault:            "ondemand",
 		WaitingForChairTimeout:              900,
 	}
+}
+
+func (r *InfinityGlobalConfigurationResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
+	// For singleton resources, delete means resetting all fields to their schema defaults.
+	tflog.Info(ctx, "Deleting Infinity global configuration (resetting to defaults)")
+
+	updateRequest := buildResetRequest()
 
 	_, err := r.InfinityClient.Config().UpdateGlobalConfiguration(ctx, updateRequest)
 	if err != nil && !isNotFoundError(err) && !isLookupError(err) {
