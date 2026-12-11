@@ -81,6 +81,6 @@ For more details on how to use the provider, see the [getting started guide](htt
 ## Support
 
 - **Documentation**: [Pexip Documentation](https://docs.pexip.com/)
-- **Questions**: [Pexip Developer Community (General)](https://community.pexip.com/c/general/16)
+- **Questions**: [Pexip Support (General)](mailto:support@pexip.com)
 - **Issues**: [GitHub Issues](https://github.com/pexip/terraform-provider-pexip/issues)
-- **Security**: For security concerns, please email security@pexip.com
+- **Security**: For security concerns, please email [Pexip Security](mailto:security@pexip.com)
