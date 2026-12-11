@@ -30,7 +30,7 @@ resource "infinity_identity_provider_group" "example" {
 ### Optional
 
 - `description` (String) A description of the Identity Provider Group. Maximum length: 250 characters.
-- `identity_provider` (Set of String) List of identity provider URIs associated with this group.
+- `identity_provider` (Set of String) Set of identity provider resource URIs associated with this group.
 
 ### Read-Only
 

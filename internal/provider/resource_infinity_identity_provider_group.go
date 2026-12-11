@@ -12,10 +12,12 @@ import (
 	"strconv"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int32planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -104,7 +106,8 @@ func (r *InfinityIdentityProviderGroupResource) Schema(ctx context.Context, req 
 				ElementType:         types.StringType,
 				Optional:            true,
 				Computed:            true,
-				MarkdownDescription: "List of identity provider URIs associated with this group.",
+				Default:             setdefault.StaticValue(types.SetValueMust(types.StringType, []attr.Value{})),
+				MarkdownDescription: "Set of identity provider resource URIs associated with this group.",
 			},
 		},
 		MarkdownDescription: "Manages an identity provider group. Identity provider groups organize multiple identity providers for authentication and authorization management.",
@@ -183,16 +186,16 @@ func (r *InfinityIdentityProviderGroupResource) read(ctx context.Context, resour
 	data.Name = types.StringValue(srv.Name)
 	data.Description = types.StringValue(srv.Description)
 
-	// Handle list field
-	if srv.IdentityProvider != nil {
-		providersSet, diags := types.SetValueFrom(ctx, types.StringType, srv.IdentityProvider)
-		if diags.HasError() {
-			return nil, fmt.Errorf("failed to convert identity providers: %s", diags.Errors())
-		}
-		data.IdentityProvider = providersSet
-	} else {
-		data.IdentityProvider = types.SetNull(types.StringType)
+	// The API returns full identity provider objects; store their resource URIs
+	providers := make([]string, 0, len(srv.IdentityProvider))
+	for i := range srv.IdentityProvider {
+		providers = append(providers, srv.IdentityProvider[i].ResourceURI)
 	}
+	providersSet, diags := types.SetValueFrom(ctx, types.StringType, providers)
+	if diags.HasError() {
+		return nil, fmt.Errorf("failed to convert identity providers: %s", diags.Errors())
+	}
+	data.IdentityProvider = providersSet
 
 	return &data, nil
 }
@@ -238,15 +241,15 @@ func (r *InfinityIdentityProviderGroupResource) Update(ctx context.Context, req 
 		Description: plan.Description.ValueString(),
 	}
 
-	// Handle list field
+	// Always send the list so that removed identity providers are cleared
+	providers := []string{}
 	if !plan.IdentityProvider.IsNull() && !plan.IdentityProvider.IsUnknown() {
-		var providers []string
 		resp.Diagnostics.Append(plan.IdentityProvider.ElementsAs(ctx, &providers, false)...)
 		if resp.Diagnostics.HasError() {
 			return
 		}
-		updateRequest.IdentityProvider = providers
 	}
+	updateRequest.IdentityProvider = providers
 
 	resourceID := int(state.ResourceID.ValueInt32())
 	_, err := r.InfinityClient.Config().UpdateIdentityProviderGroup(ctx, resourceID, updateRequest)
