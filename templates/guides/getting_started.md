@@ -2,8 +2,6 @@
 page_title: "Getting Started with the Pexip Infinity Provider"
 ---
 
-~> **Beta Notice:** This Terraform provider is currently in Beta and is not recommended for production deployments. Please use with caution.
-
 # Getting Started with the Pexip Infinity Provider
 
 [Pexip Infinity](https://docs.pexip.com/admin/admin_intro.htm) is a self-hosted, virtualized and distributed multipoint video conferencing platform. The Pexip provider enables you to manage Pexip Infinity infrastructure using Infrastructure as Code.

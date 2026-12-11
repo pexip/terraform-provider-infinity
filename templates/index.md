@@ -5,8 +5,6 @@ description: |-
   The Pexip Infinity provider enables you to manage Infinity infrastructure using Infrastructure as Code.
 ---
 
-~> **Beta Notice:** This Terraform provider is currently in Beta and is not recommended for production deployments. Please use with caution.
-
 # Pexip Infinity Provider
 
 The Pexip Infinity Terraform provider enables you to manage [Pexip Infinity](https://www.pexip.com/products/infinity/) infrastructure using Infrastructure as Code. Automate the provisioning and management of Pexip Infinity components including the management/conferencing nodes and all other related resources.
