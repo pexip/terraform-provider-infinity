@@ -5,7 +5,7 @@ resource "infinity_identity_provider" "oidc_example" {
   signature_algorithm                = "rsa-sha256"
   digest_algorithm                   = "sha256"
   assertion_consumer_service_url     = "https://pexip.example.com/oidc/callback"
-  oidc_flow                          = "authorization_code"
+  oidc_flow                          = "code"
   oidc_client_id                     = "12345678-1234-1234-1234-123456789012"
   oidc_client_secret                 = "secret-value"
   oidc_token_url                     = "https://login.microsoftonline.com/tenant-id/oauth2/v2.0/token"
