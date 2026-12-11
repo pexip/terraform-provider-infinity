@@ -104,7 +104,7 @@ resource "infinity_identity_provider" "test" {
   disable_popup_flow   = true
 
   # OIDC specific fields
-  oidc_flow                                = "implicit"
+  oidc_flow                                = "pkce"
   oidc_client_id                           = "test-client-id-12345"
   oidc_client_secret                       = "test-client-secret-67890"
   oidc_token_url                           = "https://idp.example.com/oauth2/token"

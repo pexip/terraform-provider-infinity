@@ -33,7 +33,7 @@ resource "infinity_identity_provider" "oidc_example" {
   signature_algorithm                = "rsa-sha256"
   digest_algorithm                   = "sha256"
   assertion_consumer_service_url     = "https://pexip.example.com/oidc/callback"
-  oidc_flow                          = "authorization_code"
+  oidc_flow                          = "code"
   oidc_client_id                     = "12345678-1234-1234-1234-123456789012"
   oidc_client_secret                 = "secret-value"
   oidc_token_url                     = "https://login.microsoftonline.com/tenant-id/oauth2/v2.0/token"
@@ -86,7 +86,7 @@ resource "infinity_identity_provider" "oidc_example" {
 - `oidc_device_idp_session_duration` (Number) Device IdP authenticated session duration, in seconds. Range: 3600 to 3024000. Default: 86400.
 - `oidc_display_name_claim_name` (String) The claim name from which the user's display name will be extracted. This can come from either the JWT, or data from the UserInfo endpoint (if one is configured). Maximum length: 250 characters.
 - `oidc_email_claim_name` (String) The claim name from which the user's email address will be extracted. This can come from either the JWT, or data from the UserInfo endpoint (if one is configured). Required for scheduling. Maximum length: 250 characters.
-- `oidc_flow` (String) The flow used by the OpenID Connect Identity Provider. Valid choices: implicit, code.
+- `oidc_flow` (String) The flow used by the OpenID Connect Identity Provider. Valid choices: implicit, code, pkce.
 - `oidc_france_connect_required_eidas_level` (String) The eIDAS level to use in requests and responses. This should not be changed from the default "Disabled" unless advised by your Pexip support representative. Valid choices: disabled, eidas1, eidas2, eidas3.
 - `oidc_jwks_url` (String) Download location for your Identity Provider's JSON Web Key Set (JWKS) to enable signature verification. Not required when using HS256 signatures. Maximum length: 255 characters.
 - `oidc_registration_alias_claim_name` (String) The claim name from which the user's registration alias will be extracted. This can come from either the JWT, or data from the UserInfo endpoint (if one is configured). Maximum length: 250 characters.
