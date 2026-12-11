@@ -344,9 +344,9 @@ func (r *InfinityIdentityProviderResource) Schema(ctx context.Context, req resou
 				Computed: true,
 				Default:  stringdefault.StaticString("code"),
 				Validators: []validator.String{
-					stringvalidator.OneOf("code", "implicit"),
+					stringvalidator.OneOf("code", "implicit", "pkce"),
 				},
-				MarkdownDescription: "The flow used by the OpenID Connect Identity Provider. Valid choices: implicit, code.",
+				MarkdownDescription: "The flow used by the OpenID Connect Identity Provider. Valid choices: implicit, code, pkce.",
 			},
 			"oidc_client_id": schema.StringAttribute{
 				Optional: true,
