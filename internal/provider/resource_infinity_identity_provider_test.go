@@ -332,7 +332,7 @@ func testInfinityIdentityProvider(t *testing.T, client InfinityClient) {
 					resource.TestCheckResourceAttr("infinity_identity_provider.test", "disable_popup_flow", "true"),
 
 					// OIDC specific fields
-					resource.TestCheckResourceAttr("infinity_identity_provider.test", "oidc_flow", "implicit"),
+					resource.TestCheckResourceAttr("infinity_identity_provider.test", "oidc_flow", "pkce"),
 					resource.TestCheckResourceAttr("infinity_identity_provider.test", "oidc_client_id", "test-client-id-12345"),
 					resource.TestCheckResourceAttr("infinity_identity_provider.test", "oidc_client_secret", "test-client-secret-67890"),
 					resource.TestCheckResourceAttr("infinity_identity_provider.test", "oidc_token_url", "https://idp.example.com/oauth2/token"),
@@ -490,7 +490,7 @@ func testInfinityIdentityProvider(t *testing.T, client InfinityClient) {
 					resource.TestCheckResourceAttr("infinity_identity_provider.test", "disable_popup_flow", "true"),
 
 					// OIDC specific fields
-					resource.TestCheckResourceAttr("infinity_identity_provider.test", "oidc_flow", "implicit"),
+					resource.TestCheckResourceAttr("infinity_identity_provider.test", "oidc_flow", "pkce"),
 					resource.TestCheckResourceAttr("infinity_identity_provider.test", "oidc_client_id", "test-client-id-12345"),
 					resource.TestCheckResourceAttr("infinity_identity_provider.test", "oidc_client_secret", "test-client-secret-67890"),
 					resource.TestCheckResourceAttr("infinity_identity_provider.test", "oidc_token_url", "https://idp.example.com/oauth2/token"),
