@@ -284,6 +284,8 @@ func (p *PexipProvider) Resources(ctx context.Context) []func() resource.Resourc
 		func() resource.Resource { return &InfinityMsExchangeConnectorResource{} },
 		func() resource.Resource { return &InfinitySnmpNetworkManagementSystemResource{} },
 		func() resource.Resource { return &InfinitySMTPServerResource{} },
+		func() resource.Resource { return &InfinitySoftwareBundleResource{} },
+		func() resource.Resource { return &InfinitySoftwareBundleRevisionResource{} },
 		func() resource.Resource { return &InfinityIdentityProviderGroupResource{} },
 		func() resource.Resource { return &InfinityIdentityProviderAttributeResource{} },
 		func() resource.Resource { return &InfinitySIPCredentialResource{} },
