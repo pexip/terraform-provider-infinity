@@ -14,7 +14,7 @@ Infinity reads `bundle_type`, `revision` and `version` from the uploaded bundle.
 
 ~> Infinity cannot delete software bundle revisions. Destroying this resource only removes it from Terraform state; the revision remains in Infinity.
 
-~> Uploading the same bundle again replaces the existing revision with a new one that has a new ID. Don't upload the same bundle from more than one resource: each upload replaces the revision created by the other.
+~> Uploading the same bundle again, for example through the admin UI, replaces the revision with an identical one that has a new ID. Terraform then reports this revision as deleted outside Terraform and plans to upload the bundle again; an `infinity_software_bundle` that references it is updated in place. Don't upload the same bundle from more than one `infinity_software_bundle_revision` resource: each upload replaces the revision created by the other.
 
 -> Changing `package` uploads the new file and creates a new revision. Changing the contents of the file at the same path is not detected.
 

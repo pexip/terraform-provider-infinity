@@ -12,6 +12,7 @@ import (
 	"strconv"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int32planmodifier"
@@ -88,7 +89,15 @@ func (r *InfinitySoftwareBundleResource) Schema(ctx context.Context, req resourc
 					stringvalidator.LengthAtLeast(1),
 				},
 				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.RequiresReplace(),
+					stringplanmodifier.RequiresReplaceIf(
+						func(ctx context.Context, req planmodifier.StringRequest, resp *stringplanmodifier.RequiresReplaceIfFuncResponse) {
+							// Only replace when the new value is known. An unknown value (for example,
+							// from a revision resource being recreated) is resolved in Update.
+							resp.RequiresReplace = !req.PlanValue.IsUnknown()
+						},
+						"Replace the resource when bundle_type changes to a known value.",
+						"Replace the resource when `bundle_type` changes to a known value.",
+					),
 				},
 			},
 			"selected_revision": schema.StringAttribute{
@@ -245,6 +254,22 @@ func (r *InfinitySoftwareBundleResource) Update(ctx context.Context, req resourc
 
 	resourceID := int(state.ResourceID.ValueInt32())
 
+	// bundle_type only forces replacement when it is known to change at plan time. When it
+	// was unknown (for example, the revision resource is being recreated) and turns out to
+	// differ, move to the bundle for the new type and restore the core revision on the old one.
+	changedType := plan.BundleType.ValueString() != state.BundleType.ValueString()
+	if changedType {
+		bundle, err := r.findBundleByType(ctx, plan.BundleType.ValueString())
+		if err != nil {
+			resp.Diagnostics.AddError(
+				"Error Finding Infinity software bundle",
+				fmt.Sprintf("Could not find Infinity software bundle: %s", err),
+			)
+			return
+		}
+		resourceID = bundle.ID
+	}
+
 	model, err := r.selectRevision(ctx, resourceID, plan.BundleType.ValueString(), plan.SelectedRevision.ValueString())
 	if err != nil {
 		resp.Diagnostics.AddError(
@@ -255,6 +280,10 @@ func (r *InfinitySoftwareBundleResource) Update(ctx context.Context, req resourc
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, model)...)
+
+	if changedType {
+		r.restoreCoreRevision(ctx, int(state.ResourceID.ValueInt32()), state.BundleType.ValueString(), &resp.Diagnostics)
+	}
 }
 
 func (r *InfinitySoftwareBundleResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -267,12 +296,16 @@ func (r *InfinitySoftwareBundleResource) Delete(ctx context.Context, req resourc
 
 	// Software bundles cannot be deleted and selected_revision cannot be null, so restore
 	// the core revision shipped with Infinity for this bundle type.
-	tflog.Info(ctx, fmt.Sprintf("Restoring core revision for Infinity software bundle %s", state.ID.ValueString()))
+	r.restoreCoreRevision(ctx, int(state.ResourceID.ValueInt32()), state.BundleType.ValueString(), &resp.Diagnostics)
+}
 
-	bundleType := state.BundleType.ValueString()
+// restoreCoreRevision selects the core revision shipped with Infinity for the bundle.
+func (r *InfinitySoftwareBundleResource) restoreCoreRevision(ctx context.Context, resourceID int, bundleType string, diags *diag.Diagnostics) {
+	tflog.Info(ctx, fmt.Sprintf("Restoring core revision for Infinity software bundle %d (%s)", resourceID, bundleType))
+
 	revisions, err := listSoftwareBundleRevisions(ctx, r.InfinityClient)
 	if err != nil {
-		resp.Diagnostics.AddError(
+		diags.AddError(
 			"Error Listing Infinity software bundle revisions",
 			fmt.Sprintf("Could not list software bundle revisions to restore the core revision for '%s': %s", bundleType, err),
 		)
@@ -287,9 +320,9 @@ func (r *InfinitySoftwareBundleResource) Delete(ctx context.Context, req resourc
 		}
 	}
 	if coreURI == "" {
-		resp.Diagnostics.AddWarning(
+		diags.AddWarning(
 			"Core software bundle revision not found",
-			fmt.Sprintf("No core revision exists for software bundle type '%s', so the selected revision was left unchanged. The software bundle was removed from Terraform state.", bundleType),
+			fmt.Sprintf("No core revision exists for software bundle type '%s', so its selected revision was left unchanged.", bundleType),
 		)
 		return
 	}
@@ -297,13 +330,12 @@ func (r *InfinitySoftwareBundleResource) Delete(ctx context.Context, req resourc
 	updateRequest := &config.SoftwareBundleUpdateRequest{
 		SelectedRevision: coreURI,
 	}
-	err = r.InfinityClient.Config().UpdateSoftwareBundle(ctx, int(state.ResourceID.ValueInt32()), updateRequest)
+	err = r.InfinityClient.Config().UpdateSoftwareBundle(ctx, resourceID, updateRequest)
 	if err != nil && !isNotFoundError(err) && !isLookupError(err) {
-		resp.Diagnostics.AddError(
+		diags.AddError(
 			"Error Restoring Infinity software bundle",
-			fmt.Sprintf("Could not restore the core revision for Infinity software bundle with ID %s: %s", state.ID.ValueString(), err),
+			fmt.Sprintf("Could not restore the core revision for Infinity software bundle with ID %d: %s", resourceID, err),
 		)
-		return
 	}
 }
 

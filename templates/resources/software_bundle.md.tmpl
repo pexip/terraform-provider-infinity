@@ -10,7 +10,7 @@ description: |-
 
 {{ .Description | trimspace }}
 
-Infinity has one software bundle per type (for example `pexrtc`, `webapp2` and `webapp3`). Upload new revisions with [`infinity_software_bundle_revision`](software_bundle_revision.md).
+Infinity has one software bundle per type (for example `pexrtc`, `webapp2` and `webapp3`). Upload new revisions with the [`infinity_software_bundle_revision`](software_bundle_revision.md) resource. To select a revision that already exists, such as the core revision, look it up with the [`infinity_software_bundle_revision`](../data-sources/software_bundle_revision.md) data source.
 
 -> The provider checks that `selected_revision` has the same `bundle_type` as the bundle, because Infinity accepts a mismatched revision without an error.
 

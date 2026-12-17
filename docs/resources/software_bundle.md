@@ -10,7 +10,7 @@ description: |-
 
 Selects the active revision of an Infinity software bundle. Software bundles cannot be created or deleted: this resource manages the existing bundle for `bundle_type`, and destroying it restores the core revision shipped with Infinity.
 
-Infinity has one software bundle per type (for example `pexrtc`, `webapp2` and `webapp3`). Upload new revisions with [`infinity_software_bundle_revision`](software_bundle_revision.md).
+Infinity has one software bundle per type (for example `pexrtc`, `webapp2` and `webapp3`). Upload new revisions with the [`infinity_software_bundle_revision`](software_bundle_revision.md) resource. To select a revision that already exists, such as the core revision, look it up with the [`infinity_software_bundle_revision`](../data-sources/software_bundle_revision.md) data source.
 
 -> The provider checks that `selected_revision` has the same `bundle_type` as the bundle, because Infinity accepts a mismatched revision without an error.
 

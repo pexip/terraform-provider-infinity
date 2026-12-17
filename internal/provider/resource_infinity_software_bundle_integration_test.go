@@ -59,20 +59,7 @@ func TestInfinitySoftwareBundleIntegration(t *testing.T) {
 	)
 	require.NoError(t, err)
 
-	// Core revisions ship with Infinity and cannot be created in Terraform, so look up the
-	// core webapp3 revision for the min configuration.
-	revisions, err := listSoftwareBundleRevisions(t.Context(), client)
-	require.NoError(t, err)
-	coreRevision := ""
-	for _, rev := range revisions {
-		if rev.BundleType == "webapp3" && rev.Core {
-			coreRevision = rev.ResourceURI
-		}
-	}
-	require.NotEmpty(t, coreRevision, "no core webapp3 software bundle revision found")
-
 	t.Setenv("TF_VAR_software_bundle_path", bundlePath)
-	t.Setenv("TF_VAR_software_bundle_core_revision", coreRevision)
 
 	uploadedChecks := resource.ComposeTestCheckFunc(
 		resource.TestCheckResourceAttrSet("infinity_software_bundle_revision.software_bundle_revision-test", "id"),
@@ -91,7 +78,8 @@ func TestInfinitySoftwareBundleIntegration(t *testing.T) {
 		resource.TestCheckResourceAttrSet("infinity_software_bundle.software_bundle-test", "id"),
 		resource.TestCheckResourceAttrSet("infinity_software_bundle.software_bundle-test", "resource_id"),
 		resource.TestCheckResourceAttr("infinity_software_bundle.software_bundle-test", "bundle_type", "webapp3"),
-		resource.TestCheckResourceAttr("infinity_software_bundle.software_bundle-test", "selected_revision", coreRevision),
+		resource.TestCheckResourceAttrPair("infinity_software_bundle.software_bundle-test", "selected_revision", "data.infinity_software_bundle_revision.webapp3_core", "id"),
+		resource.TestCheckResourceAttr("data.infinity_software_bundle_revision.webapp3_core", "core", "true"),
 	)
 
 	resource.Test(t, resource.TestCase{

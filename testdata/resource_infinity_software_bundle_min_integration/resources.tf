@@ -10,12 +10,12 @@ variable "software_bundle_path" {
   default     = ""
 }
 
-variable "software_bundle_core_revision" {
-  type        = string
-  description = "Resource URI of the core webapp3 revision (set via TF_VAR_software_bundle_core_revision). Core revisions ship with Infinity and cannot be created in Terraform."
+data "infinity_software_bundle_revision" "webapp3_core" {
+  bundle_type = "webapp3"
+  core        = true
 }
 
 resource "infinity_software_bundle" "software_bundle-test" {
   bundle_type       = "webapp3"
-  selected_revision = var.software_bundle_core_revision
+  selected_revision = data.infinity_software_bundle_revision.webapp3_core.id
 }

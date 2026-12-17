@@ -287,7 +287,8 @@ func (r *InfinitySoftwareBundleRevisionResource) Read(ctx context.Context, req r
 	state, err := r.read(ctx, resourceID)
 	if err != nil {
 		// Uploading the same bundle again replaces the revision with a new ID, so a missing
-		// revision means it has been replaced or removed outside Terraform.
+		// revision means it has been replaced or removed outside Terraform. Report it as
+		// deleted so the drift is visible and the bundle is uploaded again.
 		if isNotFoundError(err) {
 			resp.State.RemoveResource(ctx)
 			return

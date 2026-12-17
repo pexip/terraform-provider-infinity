@@ -323,6 +323,9 @@ func (p *PexipProvider) DataSources(ctx context.Context) []func() datasource.Dat
 		func() datasource.DataSource {
 			return &InfinityPermissionDataSource{}
 		},
+		func() datasource.DataSource {
+			return &InfinitySoftwareBundleRevisionDataSource{}
+		},
 	}
 }
 
