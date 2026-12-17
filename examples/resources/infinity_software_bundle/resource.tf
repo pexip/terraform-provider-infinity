@@ -3,6 +3,6 @@ resource "infinity_software_bundle_revision" "webapp3" {
 }
 
 resource "infinity_software_bundle" "webapp3" {
-  bundle_type       = infinity_software_bundle_revision.webapp3.bundle_type
+  bundle_type       = "webapp3"
   selected_revision = infinity_software_bundle_revision.webapp3.id
 }

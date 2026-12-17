@@ -135,7 +135,7 @@ func (r *InfinitySoftwareBundleRevisionResource) Schema(ctx context.Context, req
 				},
 			},
 		},
-		MarkdownDescription: "Uploads a software bundle to Infinity, creating a software bundle revision. Use `infinity_software_bundle` to select the revision. The Infinity API cannot delete revisions, so destroying this resource only removes it from Terraform state.",
+		MarkdownDescription: "Uploads a software bundle to Infinity, creating a software bundle revision. Use `infinity_software_bundle` to select the revision.",
 	}
 }
 

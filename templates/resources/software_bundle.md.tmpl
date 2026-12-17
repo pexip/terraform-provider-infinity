@@ -11,12 +11,15 @@ description: |-
 {{ .Description | trimspace }}
 
 Infinity has one software bundle per type (for example `pexrtc`, `webapp2` and `webapp3`). Upload new revisions with the [`infinity_software_bundle_revision`](software_bundle_revision.md) resource. To select a revision that already exists, such as the core revision, look it up with the [`infinity_software_bundle_revision`](../data-sources/software_bundle_revision.md) data source.
+Destroying the resource will not delete the software bundle from Infinity, but will reset the bundle to the core revision.
 
 -> The provider checks that `selected_revision` has the same `bundle_type` as the bundle, because Infinity accepts a mismatched revision without an error.
 
 ## Example Usage
 
 {{tffile "examples/resources/infinity_software_bundle/resource.tf"}}
+
+`bundle_type` can also reference the revision, as `infinity_software_bundle_revision.webapp3.bundle_type`. When the revision is being replaced, its `bundle_type` shows as known after apply and the bundle is updated in place. Setting `bundle_type` directly keeps the plan simpler.
 
 {{ .SchemaMarkdown }}
 
