@@ -89,15 +89,7 @@ func (r *InfinitySoftwareBundleResource) Schema(ctx context.Context, req resourc
 					stringvalidator.LengthAtLeast(1),
 				},
 				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.RequiresReplaceIf(
-						func(ctx context.Context, req planmodifier.StringRequest, resp *stringplanmodifier.RequiresReplaceIfFuncResponse) {
-							// Only replace when the new value is known. An unknown value (for example,
-							// from a revision resource being recreated) is resolved in Update.
-							resp.RequiresReplace = !req.PlanValue.IsUnknown()
-						},
-						"Replace the resource when bundle_type changes to a known value.",
-						"Replace the resource when `bundle_type` changes to a known value.",
-					),
+					stringplanmodifier.RequiresReplace(),
 				},
 			},
 			"selected_revision": schema.StringAttribute{
@@ -254,22 +246,6 @@ func (r *InfinitySoftwareBundleResource) Update(ctx context.Context, req resourc
 
 	resourceID := int(state.ResourceID.ValueInt32())
 
-	// bundle_type only forces replacement when it is known to change at plan time. When it
-	// was unknown (for example, the revision resource is being recreated) and turns out to
-	// differ, move to the bundle for the new type and restore the core revision on the old one.
-	changedType := plan.BundleType.ValueString() != state.BundleType.ValueString()
-	if changedType {
-		bundle, err := r.findBundleByType(ctx, plan.BundleType.ValueString())
-		if err != nil {
-			resp.Diagnostics.AddError(
-				"Error Finding Infinity software bundle",
-				fmt.Sprintf("Could not find Infinity software bundle: %s", err),
-			)
-			return
-		}
-		resourceID = bundle.ID
-	}
-
 	model, err := r.selectRevision(ctx, resourceID, plan.BundleType.ValueString(), plan.SelectedRevision.ValueString())
 	if err != nil {
 		resp.Diagnostics.AddError(
@@ -280,10 +256,6 @@ func (r *InfinitySoftwareBundleResource) Update(ctx context.Context, req resourc
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, model)...)
-
-	if changedType {
-		r.restoreCoreRevision(ctx, int(state.ResourceID.ValueInt32()), state.BundleType.ValueString(), &resp.Diagnostics)
-	}
 }
 
 func (r *InfinitySoftwareBundleResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -330,8 +302,10 @@ func (r *InfinitySoftwareBundleResource) restoreCoreRevision(ctx context.Context
 	updateRequest := &config.SoftwareBundleUpdateRequest{
 		SelectedRevision: coreURI,
 	}
+	// Only a missing bundle is safe to ignore. Other failures, including DNS lookup errors,
+	// must keep the resource in state so destroy can be retried and the core revision restored.
 	err = r.InfinityClient.Config().UpdateSoftwareBundle(ctx, resourceID, updateRequest)
-	if err != nil && !isNotFoundError(err) && !isLookupError(err) {
+	if err != nil && !isNotFoundError(err) {
 		diags.AddError(
 			"Error Restoring Infinity software bundle",
 			fmt.Sprintf("Could not restore the core revision for Infinity software bundle with ID %d: %s", resourceID, err),

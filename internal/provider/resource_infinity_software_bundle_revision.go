@@ -11,8 +11,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -32,6 +34,10 @@ var (
 	// softwareBundleUploadTimeout bounds a single bundle upload request. Bundles are
 	// tens of megabytes, which can exceed the client's default request timeout.
 	softwareBundleUploadTimeout = 30 * time.Minute
+	// softwareBundleUploadMu serializes uploads. The uploaded revision is identified by the
+	// revision IDs that appear after the upload, so two concurrent uploads (for example, two
+	// revision resources applied in parallel) could otherwise each pick up the other's revision.
+	softwareBundleUploadMu sync.Mutex
 	// softwareBundleRevisionPollInterval and softwareBundleRevisionPollTimeout control how
 	// long Create waits for Infinity to register the uploaded bundle as a new revision.
 	softwareBundleRevisionPollInterval = 5 * time.Second
@@ -139,16 +145,27 @@ func (r *InfinitySoftwareBundleRevisionResource) Schema(ctx context.Context, req
 	}
 }
 
-// listSoftwareBundleRevisions returns all software bundle revisions currently known to Infinity.
-func listSoftwareBundleRevisions(ctx context.Context, client InfinityClient) ([]config.SoftwareBundleRevision, error) {
-	opts := &config.ListOptions{}
-	opts.Limit = 1000
+// softwareBundleRevisionPageSize is the number of revisions requested per page.
+const softwareBundleRevisionPageSize = 100
 
-	list, err := client.Config().ListSoftwareBundleRevisions(ctx, opts)
-	if err != nil {
-		return nil, err
+// listSoftwareBundleRevisions returns all software bundle revisions currently known to Infinity,
+// following pagination until the last page.
+func listSoftwareBundleRevisions(ctx context.Context, client InfinityClient) ([]config.SoftwareBundleRevision, error) {
+	var revisions []config.SoftwareBundleRevision
+	opts := &config.ListOptions{}
+	opts.Limit = softwareBundleRevisionPageSize
+
+	for {
+		list, err := client.Config().ListSoftwareBundleRevisions(ctx, opts)
+		if err != nil {
+			return nil, err
+		}
+		revisions = append(revisions, list.Objects...)
+		if list.Meta.Next == "" || len(list.Objects) == 0 {
+			return revisions, nil
+		}
+		opts.Offset += len(list.Objects)
 	}
-	return list.Objects, nil
 }
 
 func (r *InfinitySoftwareBundleRevisionResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
@@ -171,7 +188,11 @@ func (r *InfinitySoftwareBundleRevisionResource) Create(ctx context.Context, req
 	defer func() { _ = packageFile.Close() }()
 
 	// The upload endpoint returns 202 Accepted with no body or Location header, so the new
-	// revision is identified by comparing the revision IDs before and after the upload.
+	// revision is identified by comparing the revision IDs before and after the upload. Hold
+	// the upload lock from the snapshot until the revision has been read.
+	softwareBundleUploadMu.Lock()
+	defer softwareBundleUploadMu.Unlock()
+
 	existing, err := listSoftwareBundleRevisions(ctx, r.InfinityClient)
 	if err != nil {
 		resp.Diagnostics.AddError(
@@ -220,7 +241,7 @@ func (r *InfinitySoftwareBundleRevisionResource) Create(ctx context.Context, req
 }
 
 // waitForNewRevision polls the revision list until a revision ID that was not present before
-// the upload appears. If several appear (for example, concurrent uploads), the highest ID is used.
+// the upload appears. If more than one appears, it fails rather than guess which one is ours.
 func (r *InfinitySoftwareBundleRevisionResource) waitForNewRevision(ctx context.Context, existingIDs map[int]struct{}) (int, error) {
 	deadline := time.Now().Add(softwareBundleRevisionPollTimeout)
 	for {
@@ -229,14 +250,23 @@ func (r *InfinitySoftwareBundleRevisionResource) waitForNewRevision(ctx context.
 			return 0, err
 		}
 
-		newID := 0
+		var newRevisions []config.SoftwareBundleRevision
 		for _, rev := range revisions {
-			if _, ok := existingIDs[rev.ID]; !ok && rev.ID > newID {
-				newID = rev.ID
+			if _, ok := existingIDs[rev.ID]; !ok {
+				newRevisions = append(newRevisions, rev)
 			}
 		}
-		if newID > 0 {
-			return newID, nil
+		switch len(newRevisions) {
+		case 0:
+		case 1:
+			return newRevisions[0].ID, nil
+		default:
+			sort.Slice(newRevisions, func(i, j int) bool { return newRevisions[i].ID < newRevisions[j].ID })
+			found := make([]string, 0, len(newRevisions))
+			for _, rev := range newRevisions {
+				found = append(found, fmt.Sprintf("%s (bundle_type %s, revision %s)", rev.ResourceURI, rev.BundleType, rev.Revision))
+			}
+			return 0, fmt.Errorf("%d new software bundle revisions appeared during the upload, so the uploaded one cannot be identified; another upload may have run at the same time:\n%s", len(newRevisions), strings.Join(found, "\n"))
 		}
 
 		if time.Now().After(deadline) {
