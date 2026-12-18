@@ -97,7 +97,7 @@ func (r *InfinitySoftwareBundleResource) Schema(ctx context.Context, req resourc
 				MarkdownDescription: "Resource URI of the software bundle revision to use, for example `infinity_software_bundle_revision.example.id`. The revision must have the same `bundle_type`.",
 			},
 		},
-		MarkdownDescription: "Selects the active revision of an Infinity software bundle. Software bundles cannot be created or deleted: this resource manages the existing bundle for `bundle_type`, and destroying it restores the core revision shipped with Infinity.",
+		MarkdownDescription: "Selects the active revision of an Infinity software bundle. Software bundles cannot be created or deleted: this resource manages the existing bundle for `bundle_type`. Destroying it restores the core revision shipped with Infinity.",
 	}
 }
 
