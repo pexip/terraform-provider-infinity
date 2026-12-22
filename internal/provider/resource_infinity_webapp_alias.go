@@ -116,7 +116,7 @@ func (r *InfinityWebappAliasResource) Schema(ctx context.Context, req resource.S
 				Optional:            true,
 				Computed:            true,
 				Default:             booldefault.StaticBool(false),
-				MarkdownDescription: "Select this option if you want /webapp to redirect to this particular path and associated branding.",
+				MarkdownDescription: "Select this option if you want to redirect to this particular path and associated branding if no path is specified.",
 			},
 			"is_enabled": schema.BoolAttribute{
 				Computed:            true,

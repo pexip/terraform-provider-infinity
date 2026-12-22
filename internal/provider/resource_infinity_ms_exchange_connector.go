@@ -612,7 +612,7 @@ func (r *InfinityMsExchangeConnectorResource) Schema(ctx context.Context, req re
 			},
 			"host_identity_provider_group": schema.StringAttribute{
 				Optional:            true,
-				MarkdownDescription: "The Identity Provider to use if participants are required to authenticate in order to join the scheduled conference. If this is blank, participants will not be required to authenticate.",
+				MarkdownDescription: "The Identity Providers that will be accepted when this Identity Provider Group is in use.",
 			},
 			"ivr_theme": schema.StringAttribute{
 				Optional:            true,

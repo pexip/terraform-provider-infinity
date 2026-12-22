@@ -82,7 +82,7 @@ resource "infinity_ms_exchange_connector" "example" {
 - `exchange_api_type` (String) The API that should be used to communicate with the Exchange server. Valid values: EWS, GRAPH. Default: EWS.
 - `graph_api_domain` (String) The FQDN to use when connecting to the Graph API. Maximum length: 192 characters. Default: "graph.microsoft.com".
 - `graph_authentication_method` (String) The method used to authenticate to the Graph API. Valid values: APP_PERM, APP_PERM_PK. Default: APP_PERM.
-- `host_identity_provider_group` (String) The Identity Provider to use if participants are required to authenticate in order to join the scheduled conference. If this is blank, participants will not be required to authenticate.
+- `host_identity_provider_group` (String) The Identity Providers that will be accepted when this Identity Provider Group is in use.
 - `ivr_theme` (String) The theme for use with this service.
 - `kerberos_auth_every_request` (Boolean) When Kerberos authentication is enabled, send a Kerberos Authorization header in every request to the Exchange server.
 - `kerberos_enable_tls` (Boolean) If enabled, all communication to the KDC will go through an HTTPS proxy and all traffic to the KDC will be encrypted using TLS.
