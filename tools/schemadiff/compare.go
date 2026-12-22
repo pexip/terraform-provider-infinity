@@ -72,6 +72,13 @@ type Report struct {
 	Resources []ResourceReport `json:"resources"`
 	Unmapped  []Finding        `json:"unmapped"`
 	Changes   []Change         `json:"changes"`
+	// UpgradeScope and UpgradePRs summarize the PRs that upgrade mode would
+	// plan with the same -scope.
+	// HiddenPreExisting counts the pre-existing findings removed by
+	// hidePreExisting.
+	HiddenPreExisting int         `json:"hidden_pre_existing,omitempty"`
+	UpgradeScope      string      `json:"upgrade_scope,omitempty"`
+	UpgradePRs        []UpgradePR `json:"upgrade_prs"`
 }
 
 // Options control which checks are reported.
@@ -285,6 +292,25 @@ func tagFindings(latest, baseline []Finding, version int) {
 			latest[i].Tag = tagPreExisting
 		}
 	}
+}
+
+// hidePreExisting removes pre-existing findings from rep, dropping resources
+// left with no findings, and records how many were removed.
+func hidePreExisting(rep *Report) {
+	isPre := func(f Finding) bool { return f.Tag == tagPreExisting }
+	resources := rep.Resources[:0]
+	for _, r := range rep.Resources {
+		before := len(r.Findings)
+		r.Findings = slices.DeleteFunc(r.Findings, isPre)
+		rep.HiddenPreExisting += before - len(r.Findings)
+		if len(r.Findings) > 0 {
+			resources = append(resources, r)
+		}
+	}
+	rep.Resources = resources
+	before := len(rep.Unmapped)
+	rep.Unmapped = slices.DeleteFunc(rep.Unmapped, isPre)
+	rep.HiddenPreExisting += before - len(rep.Unmapped)
 }
 
 // buildReport compares every provider resource against the latest schemas and

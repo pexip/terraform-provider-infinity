@@ -9,6 +9,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"testing"
 
@@ -199,5 +200,47 @@ func TestProviderResourcesLoad(t *testing.T) {
 	for _, r := range resources {
 		assert.NotEmpty(t, r.Suffix, r.TypeName)
 		assert.NotEmpty(t, r.Attrs, r.TypeName)
+	}
+}
+
+func TestHidePreExisting(t *testing.T) {
+	rep := &Report{
+		Resources: []ResourceReport{
+			{TypeName: "infinity_a", Findings: []Finding{{Field: "x", Tag: tagPreExisting}, {Field: "y", Tag: "new in v43"}}},
+			{TypeName: "infinity_b", Findings: []Finding{{Field: "z", Tag: tagPreExisting}}},
+		},
+		Unmapped: []Finding{{Resource: "old", Tag: tagPreExisting}, {Resource: "fresh", Tag: "new in v43"}},
+	}
+	hidePreExisting(rep)
+
+	require.Len(t, rep.Resources, 1)
+	assert.Equal(t, "infinity_a", rep.Resources[0].TypeName)
+	assert.Equal(t, []Finding{{Field: "y", Tag: "new in v43"}}, rep.Resources[0].Findings)
+	assert.Equal(t, []Finding{{Resource: "fresh", Tag: "new in v43"}}, rep.Unmapped)
+	assert.Equal(t, 3, rep.HiddenPreExisting)
+
+	var buf bytes.Buffer
+	writeMarkdown(&buf, rep)
+	assert.Contains(t, buf.String(), "Summary: 1 resources with findings, 1 new, 1 unmapped schemas/resources. 3 pre-existing findings hidden; use `-show-pre-existing` to list them.")
+}
+
+func TestAPIFieldRequired(t *testing.T) {
+	tests := map[string]struct {
+		field APIField
+		want  bool
+	}{
+		"no default":                  {APIField{}, true},
+		"empty string default":        {APIField{HasDefault: true, Default: ""}, true},
+		"null default":                {APIField{HasDefault: true, Default: nil}, true},
+		"non-empty default":           {APIField{HasDefault: true, Default: "x"}, false},
+		"false default":               {APIField{HasDefault: true, Default: false}, false},
+		"blank with empty default":    {APIField{Blank: true, HasDefault: true, Default: ""}, false},
+		"nullable with empty default": {APIField{Nullable: true, HasDefault: true, Default: ""}, false},
+		"read-only":                   {APIField{ReadOnly: true}, false},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			assert.Equal(t, tt.want, tt.field.required())
+		})
 	}
 }

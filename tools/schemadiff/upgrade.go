@@ -98,6 +98,42 @@ type UpgradePlan struct {
 	NewResources []NewResource     `json:"new_resources"`
 }
 
+// PR kinds in the report's upgrade PR summary.
+const (
+	prUpdate = "update"
+	prCreate = "create"
+)
+
+// UpgradePR summarizes one PR from an upgrade plan: either updating an
+// existing provider resource or creating a new one.
+type UpgradePR struct {
+	Resource string `json:"resource"`
+	Kind     string `json:"kind"`
+	// Changes is the number of changes for an update, or the number of API
+	// fields for a new resource.
+	Changes          int      `json:"changes"`
+	SDKModel         string   `json:"sdk_model,omitempty"`
+	SDKMissingFields []string `json:"sdk_missing_fields,omitempty"`
+}
+
+// upgradePRs lists the PRs in plan: resource updates, then new resources.
+func upgradePRs(plan *UpgradePlan) []UpgradePR {
+	prs := make([]UpgradePR, 0, len(plan.Resources)+len(plan.NewResources))
+	for _, r := range plan.Resources {
+		prs = append(prs, UpgradePR{
+			Resource: r.TypeName, Kind: prUpdate, Changes: len(r.Changes),
+			SDKModel: r.SDKModel, SDKMissingFields: r.SDKMissingFields,
+		})
+	}
+	for _, nr := range plan.NewResources {
+		prs = append(prs, UpgradePR{
+			Resource: providerTypeName + "_" + nr.Schema, Kind: prCreate,
+			Changes: len(nr.Fields), SDKModel: nr.SDKModel,
+		})
+	}
+	return prs
+}
+
 // PlanPaths locates the provider repo and SDK checkout for file references.
 type PlanPaths struct {
 	RepoDir string

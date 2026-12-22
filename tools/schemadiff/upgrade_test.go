@@ -10,6 +10,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -174,4 +175,49 @@ func TestWriteUpgradeOutputs(t *testing.T) {
 	index, err := os.ReadFile(filepath.Join(dir, "index.md"))
 	require.NoError(t, err)
 	assert.Contains(t, string(index), "[infinity_widget](infinity_widget.md)")
+}
+
+func TestWriteReportOutDir(t *testing.T) {
+	rep, _, _, _ := upgradeFixture(t)
+
+	var stdout bytes.Buffer
+	require.NoError(t, writeReport(&stdout, rep, "markdown", ""))
+	assert.Contains(t, stdout.String(), "# Schema diff: provider vs SDK")
+
+	for format, name := range map[string]string{"markdown": "report.md", "json": "report.json"} {
+		dir := filepath.Join(t.TempDir(), "out")
+		var buf bytes.Buffer
+		require.NoError(t, writeReport(&buf, rep, format, dir))
+		assert.Equal(t, "Wrote report to "+filepath.Join(dir, name)+"\n", buf.String())
+		data, err := os.ReadFile(filepath.Join(dir, name))
+		require.NoError(t, err)
+		assert.NotEmpty(t, data)
+	}
+
+	assert.Error(t, writeReport(&bytes.Buffer{}, rep, "xml", t.TempDir()))
+}
+
+func TestReportUpgradePRs(t *testing.T) {
+	rep, resources, latest, baseline := upgradeFixture(t)
+	plan := buildUpgradePlan(rep, resources, latest, baseline, scopeNew, PlanPaths{RepoDir: t.TempDir(), SDKDir: t.TempDir()})
+	rep.UpgradeScope = plan.Scope
+	rep.UpgradePRs = upgradePRs(plan)
+
+	require.Len(t, rep.UpgradePRs, 2)
+	assert.Equal(t, UpgradePR{Resource: "infinity_widget", Kind: prUpdate, Changes: len(plan.Resources[0].Changes),
+		SDKMissingFields: plan.Resources[0].SDKMissingFields}, rep.UpgradePRs[0])
+	assert.Equal(t, "infinity_gadget", rep.UpgradePRs[1].Resource)
+	assert.Equal(t, prCreate, rep.UpgradePRs[1].Kind)
+
+	var buf bytes.Buffer
+	writeMarkdown(&buf, rep)
+	out := buf.String()
+	assert.Contains(t, out, "## Upgrade PRs")
+	assert.Contains(t, out, "(scope: new)")
+	assert.Contains(t, out, fmt.Sprintf("| 1 | infinity_widget | Update resource | %d |", len(plan.Resources[0].Changes)))
+	assert.Contains(t, out, fmt.Sprintf("| 2 | infinity_gadget | Create resource | %d fields | Add SDK model |", len(plan.NewResources[0].Fields)))
+
+	buf.Reset()
+	writeMarkdown(&buf, &Report{UpgradeScope: scopeAll})
+	assert.Contains(t, buf.String(), "`-mode upgrade` (scope: all) would plan no PRs.")
 }
