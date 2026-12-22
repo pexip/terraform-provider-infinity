@@ -33,7 +33,7 @@ resource "infinity_webapp_alias" "example" {
 - `branding` (String) The branding URI associated with this webapp alias. Maximum length: 200 characters.
 - `bundle` (String) The bundle URI associated with this webapp alias. Maximum length: 200 characters.
 - `description` (String) Description of the webapp alias. Maximum length: 250 characters.
-- `is_default` (Boolean) Select this option if you want /webapp to redirect to this particular path and associated branding.
+- `is_default` (Boolean) Select this option if you want to redirect to this particular path and associated branding if no path is specified.
 - `is_enabled` (Boolean) Whether this webapp alias is enabled and active.
 
 ### Read-Only
