@@ -10,7 +10,7 @@ require (
 	github.com/hashicorp/terraform-plugin-go v0.29.0
 	github.com/hashicorp/terraform-plugin-log v0.10.0
 	github.com/hashicorp/terraform-plugin-testing v1.14.0
-	github.com/pexip/go-infinity-sdk/v42 v42.0.1-0.20261216205701-cc04a637feb2
+	github.com/pexip/go-infinity-sdk/v42 v42.0.1-0.20261222131903-74a82df93614
 	github.com/stretchr/testify v1.12.1
 	golang.org/x/crypto v0.55.0
 )
