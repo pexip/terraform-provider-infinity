@@ -315,3 +315,33 @@ func TestTimeValidator(t *testing.T) {
 		testNullAndUnknown(t, v)
 	})
 }
+
+func TestPositiveDurationValidator(t *testing.T) {
+	v := PositiveDuration()
+
+	tests := []struct {
+		name        string
+		value       string
+		expectError bool
+	}{
+		{"seconds", "10s", false},
+		{"minutes", "15m", false},
+		{"compound", "1h30m", false},
+		{"milliseconds", "500ms", false},
+		{"zero", "0s", true},
+		{"negative", "-5s", true},
+		{"no unit", "10", true},
+		{"letters", "ten seconds", true},
+		{"empty", "", true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			testStringValidator(t, v, tt.value, tt.expectError)
+		})
+	}
+
+	t.Run("null and unknown", func(t *testing.T) {
+		testNullAndUnknown(t, v)
+	})
+}
