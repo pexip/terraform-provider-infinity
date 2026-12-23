@@ -1,0 +1,54 @@
+---
+page_title: "infinity_worker_ready Resource - terraform-provider-pexip"
+subcategory: ""
+description: |-
+  Waits until a Conferencing Node has synced its configuration with the Manager.
+---
+
+# infinity_worker_ready (Resource)
+
+{{ .Description | trimspace }}
+
+This resource does not create anything on the Manager. It replaces the common pattern of a `terraform_data` or `null_resource` with a `local-exec` provisioner that polls the Manager's status API with `curl` and `jq`. It uses the provider's connection settings, so you don't need to pass Manager credentials to a script, and it doesn't need `bash`, `curl` or `jq` on the machine running Terraform.
+
+## Example Usage
+
+### Basic Usage
+
+{{tffile "examples/resources/infinity_worker_ready/resource.tf"}}
+
+### Wait for a New Conferencing Node
+
+Set `triggers` to the compute instance ID so the wait runs again whenever the VM is replaced, and add the resource to `depends_on` on anything that needs the node to be running.
+
+{{tffile "examples/resources/infinity_worker_ready/wait_for_a_new_conferencing_node.tf"}}
+
+### Custom Timing
+
+{{tffile "examples/resources/infinity_worker_ready/custom_timing.tf"}}
+
+{{ .SchemaMarkdown }}
+## Usage Notes
+
+### When the wait runs
+- The wait runs only when the resource is created, including when it is replaced because `worker_vm_id` or `triggers` changed.
+- Later plans and refreshes never contact the Manager for this resource, so a node that is briefly unavailable won't block or fail a plan.
+- Changing `timeout`, `poll_interval` or `consecutive_successes` updates the resource in place and doesn't wait again.
+
+### What counts as ready
+- The resource lists `status/v1/worker_vm/` on the Manager and finds the entry whose configuration ID matches `worker_vm_id`. It doesn't assume the status ID and the configuration ID are the same.
+- The node counts as ready when its `sync_status` is `SYNCED`, `consecutive_successes` times in a row.
+- Until then, every result is treated as "not ready yet" and retried: no status entry for the node, any other sync status, or an error from the Manager.
+
+### Provider configuration
+- The provider must point at the Manager the node belongs to. The provider's credentials are used for the status API, so separate Manager API credentials aren't needed.
+
+-> Import is not supported. This resource only records that the node was synced when it was created.
+
+## Troubleshooting
+
+**The wait times out**
+- The error message includes the last result: for example, that the Manager has no status for the node yet, or the node's current sync status.
+- If the Manager has no status for the node, check that the VM booted and can reach the Manager. The node needs its `conferencing_node_config` metadata, and firewall rules must allow it to connect to the Manager.
+- If the node stays in a status other than `SYNCED`, check the node's status and alarms in the Infinity Administrator interface.
+- First boot can take longer on smaller machine types. Increase `timeout` if needed.
