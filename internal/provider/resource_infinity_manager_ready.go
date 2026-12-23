@@ -8,12 +8,10 @@ package provider
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/int32validator"
-	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -181,50 +179,7 @@ func (r *InfinityManagerReadyResource) Create(ctx context.Context, req resource.
 // or the timeout expires. It returns the version reported by the primary
 // Management Node.
 func (r *InfinityManagerReadyResource) waitForManager(ctx context.Context, timeout, pollInterval time.Duration, required int) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-
-	var (
-		lastErr   error
-		successes int
-		attempt   int
-		version   string
-	)
-
-	for {
-		attempt++
-		v, err := r.checkManager(ctx)
-		switch {
-		case err == nil:
-			successes++
-			version = v
-			tflog.Debug(ctx, "Infinity Manager readiness check succeeded", map[string]interface{}{
-				"attempt": attempt, "successes": successes, "required": required,
-			})
-			if successes >= required {
-				return version, nil
-			}
-		case ctx.Err() != nil:
-			// The deadline expired during the request; report the last real error.
-		default:
-			successes = 0
-			lastErr = err
-			tflog.Debug(ctx, "Infinity Manager not ready yet", map[string]interface{}{
-				"attempt": attempt, "error": err.Error(),
-			})
-		}
-
-		timer := time.NewTimer(pollInterval)
-		select {
-		case <-ctx.Done():
-			timer.Stop()
-			if lastErr == nil {
-				lastErr = errors.New("no successful response received")
-			}
-			return "", fmt.Errorf("gave up after %d attempts; last error: %w", attempt, lastErr)
-		case <-timer.C:
-		}
-	}
+	return pollUntilReady(ctx, "Infinity Manager", timeout, pollInterval, required, r.checkManager)
 }
 
 // checkManager makes one authenticated request to the Manager and returns the
@@ -274,13 +229,4 @@ func (r *InfinityManagerReadyResource) Update(ctx context.Context, req resource.
 
 func (r *InfinityManagerReadyResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
 	// Nothing to delete on the Manager; Terraform removes the resource from state.
-}
-
-func parseDurationAttr(v types.String, p path.Path) (time.Duration, diag.Diagnostics) {
-	var diags diag.Diagnostics
-	d, err := time.ParseDuration(v.ValueString())
-	if err != nil {
-		diags.AddAttributeError(p, "Invalid Duration", fmt.Sprintf("Cannot parse %q as a duration: %s", v.ValueString(), err))
-	}
-	return d, diags
 }
