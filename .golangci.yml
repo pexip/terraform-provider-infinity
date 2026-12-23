@@ -47,6 +47,9 @@ linters:
             - github.com/GehirnInc/crypt/
             - golang.org/x/crypto/
             - github.com/hashicorp/terraform-plugin-go/
+            - cloud.google.com/go/compute/
+            - github.com/googleapis/gax-go/
+            - google.golang.org/api/
     dupl:
       threshold: 500
     goconst:

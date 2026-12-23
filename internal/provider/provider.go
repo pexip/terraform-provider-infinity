@@ -52,6 +52,10 @@ type PexipProvider struct {
 	Address string
 	Mutex   *sync.Mutex
 	client  InfinityClient
+
+	// gcpMetadataClientFactory overrides the Google Compute Engine client used
+	// by the GCP actions. It is only set in tests.
+	gcpMetadataClientFactory gcpInstanceMetadataClientFactory
 }
 
 type InfinityClient interface {
@@ -332,5 +336,6 @@ func (p *PexipProvider) DataSources(ctx context.Context) []func() datasource.Dat
 func (p *PexipProvider) Actions(ctx context.Context) []func() action.Action {
 	return []func() action.Action{
 		func() action.Action { return &InfinityDeleteDefaultMgrTLSCertificateAction{} },
+		func() action.Action { return &InfinityGCPRemoveInstanceMetadataAction{} },
 	}
 }

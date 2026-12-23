@@ -1,0 +1,44 @@
+# gcp_remove_instance_metadata (Action)
+
+{{ .Description | trimspace }}
+
+-> This action talks to Google Cloud, not the Infinity Manager. It still runs through the Infinity provider, so the `infinity` provider block must be configured. Actions require Terraform 1.14 or later.
+
+## Example Usage
+
+### Management Node
+
+Remove the bootstrap configuration once the Manager is up. The action runs after `infinity_manager_ready` is created, which also happens when the instance is replaced. `keys` isn't set, so the action finds and removes `management_node_config`.
+
+{{tffile "examples/actions/infinity_gcp_remove_instance_metadata/management_node.tf"}}
+
+### Conferencing Node
+
+The same action configuration works for a Conferencing Node, where it finds and removes `conferencing_node_config`.
+
+{{tffile "examples/actions/infinity_gcp_remove_instance_metadata/conferencing_node.tf"}}
+
+### Custom Keys
+
+Set `keys` to remove specific keys instead of the bootstrap keys.
+
+{{tffile "examples/actions/infinity_gcp_remove_instance_metadata/custom_keys.tf"}}
+
+{{ .SchemaMarkdown }}
+## Authentication
+
+The action uses the first of these that is available:
+
+1. The `GOOGLE_CREDENTIALS` environment variable, containing either the path to a JSON key file or the JSON itself. This is the same variable the `google` provider reads.
+2. [Application Default Credentials](https://cloud.google.com/docs/authentication/application-default-credentials): the `GOOGLE_APPLICATION_CREDENTIALS` environment variable, credentials from `gcloud auth application-default login`, or the service account attached to the machine running Terraform.
+
+Credentials passed only to the `google` provider block with its `credentials` argument aren't visible to this action. Set one of the options above as well.
+
+The identity needs the `compute.instances.get` and `compute.instances.setMetadata` permissions on the instance. Both are included in `roles/compute.instanceAdmin.v1`.
+
+## Usage Notes
+
+- If `keys` isn't set, the action removes `management_node_config` and `conferencing_node_config`. An instance only has one of them, depending on whether it's a Management Node or a Conferencing Node.
+- Keys that aren't on the instance are ignored, so running the action again succeeds without making changes.
+- Other metadata keys are left as they are. The update uses the metadata fingerprint, so it never overwrites a change made at the same time. If the metadata changes between reading and writing, the action retries up to 3 times.
+- Add the removed keys to `ignore_changes` on the `google_compute_instance` resource. Otherwise the next `terraform apply` adds them back.
